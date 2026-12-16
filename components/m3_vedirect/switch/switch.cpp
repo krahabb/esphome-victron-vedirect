@@ -78,6 +78,16 @@ void Switch::write_state(bool state) {
   uint32_t hexvalue;
   switch (this->reg_def_->cls) {
     case REG_DEF::CLASS::BITMASK:
+      if (this->raw_value_ == BITMASK_DEF::VALUE_UNKNOWN) {
+        // We don't know the other bits of the register (not read yet, or the link dropped):
+        // composing the write from VALUE_UNKNOWN (all ones) would set every other bit too.
+        // Refuse, keep the frontend in sync and ask for the current value instead.
+        ESP_LOGW(this->manager->get_logtag(), "Switch: register 0x%04X not read yet, write refused",
+                 this->reg_def_->register_id);
+        this->publish_state(this->inverted_ != this->state);
+        this->manager->request_get(this->reg_def_->register_id);
+        return;
+      }
       hexvalue = state ? this->raw_value_ | this->mask_ : this->raw_value_ & ~this->mask_;
       break;
     case REG_DEF::CLASS::ENUM:

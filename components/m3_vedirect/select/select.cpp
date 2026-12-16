@@ -112,10 +112,21 @@ void Select::parse_string_(const char *string_value) {
 
 #if defined(VEDIRECT_USE_HEXFRAME)
 void Select::control(size_t index) {
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 11, 0)
+  // 'index' refers to this entity's own options list, which may lag behind the (shared) ENUM_DEF
+  // table: get_lookup() inserts newly seen values in sorted order, shifting the positions after them.
+  // Resolve by label so the value written is always the one the user picked.
+  auto option = this->option_at(index);
+  auto lookup_def = option ? this->reg_def_->enum_def->lookup_value(option) : nullptr;
+  if (lookup_def) {
+    this->control_enum_(lookup_def);
+  }
+#else
   auto &lookups = this->reg_def_->enum_def->LOOKUPS;
   if (index < lookups.size()) {
     this->control_enum_(&lookups[index]);
   }
+#endif
 }
 
 void Select::control(const std::string &value) {

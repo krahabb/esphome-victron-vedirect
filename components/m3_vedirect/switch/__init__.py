@@ -19,6 +19,7 @@ PLATFORM = VEDirectPlatform(
             space="_",
         ),
     },
+    writable=True,
 )
 
 CONFIG_SCHEMA = PLATFORM.CONFIG_SCHEMA
