@@ -18,6 +18,15 @@ PLATFORM = VEDirectPlatform(
             upper=True,
             space="_",
         ),
+        # ESPHome 2026.11 added these to the switch schema: they'd be accepted and ignored
+        # (restore_mode above wins) or fail with a misleading message. The switch state always
+        # comes from the device: it is never restored nor written at boot.
+        cv.Optional("restore_state"): cv.invalid(
+            "m3_vedirect switches take their state from the device: 'restore_state' is not supported"
+        ),
+        cv.Optional("initial_state"): cv.invalid(
+            "m3_vedirect switches take their state from the device: 'initial_state' is not supported"
+        ),
     },
 )
 
