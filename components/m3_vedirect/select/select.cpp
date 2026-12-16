@@ -14,6 +14,13 @@
 
 #include <cinttypes>
 
+// EntityBase::get_name() is deprecated since 2026.11 (removal in 2027.5)
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
+#define VEDIRECT_LOG_NAME(entity) LOG_STR_ARG((entity)->get_log_name())
+#else
+#define VEDIRECT_LOG_NAME(entity) (entity)->get_name().c_str()
+#endif
+
 namespace esphome {
 namespace m3_vedirect {
 
@@ -179,7 +186,7 @@ void Select::publish_enum_(ENUM_DEF::enum_t enum_value) {
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 11, 0)
   if (this->size() != enum_def->LOOKUPS.size()) {
     // need to rebuild the whole options list since enums might be added in between
-    ESP_LOGD(TAG, "'%s': Rebuilding options (prev size %zu, new size %zu)", this->get_name().c_str(), this->size(),
+    ESP_LOGD(TAG, "'%s': Rebuilding options (prev size %zu, new size %zu)", VEDIRECT_LOG_NAME(this), this->size(),
              enum_def->LOOKUPS.size());
     this->rebuild_options_();
   }
@@ -187,7 +194,7 @@ void Select::publish_enum_(ENUM_DEF::enum_t enum_value) {
   auto &options = this->traits_().options();
   if (options.size() != enum_def->LOOKUPS.size()) {
     // need to rebuild the whole options list since enums might be added in between
-    ESP_LOGD(TAG, "'%s': Rebuilding options (prev size %zu, new size %zu)", this->get_name().c_str(), options.size(),
+    ESP_LOGD(TAG, "'%s': Rebuilding options (prev size %zu, new size %zu)", VEDIRECT_LOG_NAME(this), options.size(),
              enum_def->LOOKUPS.size());
     options.clear();
     for (auto &lookup_def : enum_def->LOOKUPS) {
@@ -210,7 +217,7 @@ void Select::rebuild_options_() {
 }
 
 void Select::publish_index_(size_t index) {
-  ESP_LOGD(TAG, "'%s': Sending state %s (index %zi)", this->get_name().c_str(), this->option_at(index), index);
+  ESP_LOGD(TAG, "'%s': Sending state %s (index %zi)", VEDIRECT_LOG_NAME(this), this->option_at(index), index);
   // the base implementation updates the state, runs the callbacks and notifies the controllers (api)
   this->publish_state(index);
 }
@@ -218,14 +225,14 @@ void Select::publish_index_(size_t index) {
 void Select::publish_index_(size_t index) {
   this->set_has_state(true);
   this->state = this->traits_().options()[index];
-  ESP_LOGD(TAG, "'%s': Sending state %s (index %zi)", this->get_name().c_str(), this->state.c_str(), index);
+  ESP_LOGD(TAG, "'%s': Sending state %s (index %zi)", VEDIRECT_LOG_NAME(this), this->state.c_str(), index);
   this->state_callback_.call(this->traits_().options()[index], index);
 }
 #endif
 
 void Select::publish_unknown_() {
   this->set_has_state(false);
-  ESP_LOGD(TAG, "'%s': Sending state 'unknown' (index %zi)", this->get_name().c_str(), static_cast<size_t>(-1));
+  ESP_LOGD(TAG, "'%s': Sending state 'unknown' (index %zi)", VEDIRECT_LOG_NAME(this), static_cast<size_t>(-1));
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 11, 0)
   this->active_index_ = static_cast<size_t>(-1);
 #if defined(USE_CONTROLLER_REGISTRY)
