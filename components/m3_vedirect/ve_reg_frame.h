@@ -269,16 +269,11 @@ class HexFrameDecoder {
     auto hexframe = this->hexframe_;
     if (!hexframe)
       return Result::InitError;
-    if (hexframe->rawframe_end_ >= this->rawframe_end_of_storage_) {
-      result = Result::Overflow;
-      goto decode_exit;
-    }
+    uint8_t nibble;
     if ((hexdigit >= '0') && (hexdigit <= '9')) {
-      *hexframe->encoded_end_++ = hexdigit;
-      hexdigit -= '0';
+      nibble = hexdigit - '0';
     } else if ((hexdigit >= 'A') && (hexdigit <= 'F')) {
-      *hexframe->encoded_end_++ = hexdigit;
-      hexdigit -= 55;
+      nibble = hexdigit - 55;
     } else if (hexdigit == '\n') {
       *hexframe->encoded_end_++ = '\n';
       if (this->hinibble_) {
@@ -300,17 +295,25 @@ class HexFrameDecoder {
     }
 
     if (this->hinibble_) {
+      // a new byte starts here: it must fit the raw buffer (the last slot holds the checksum,
+      // which is popped on a valid frame end, so a frame using the whole buffer is still accepted)
+      if (hexframe->rawframe_end_ >= this->rawframe_end_of_storage_) {
+        result = Result::Overflow;
+        goto decode_exit;
+      }
       this->hinibble_ = false;
-      *hexframe->rawframe_end_ = hexdigit << 4;
+      *hexframe->rawframe_end_ = nibble << 4;
     } else {
       this->hinibble_ = true;
-      *hexframe->rawframe_end_ |= hexdigit;
+      *hexframe->rawframe_end_ |= nibble;
       this->checksum_ -= *hexframe->rawframe_end_++;
     }
+    *hexframe->encoded_end_++ = hexdigit;
     return Result::Continue;
 
   decode_exit:
-    *hexframe->rawframe_end_ = 0;
+    if (hexframe->rawframe_end_ < this->rawframe_end_of_storage_)
+      *hexframe->rawframe_end_ = 0;
     *hexframe->encoded_end_ = 0;
     this->hexframe_ = nullptr;
     return result;
@@ -379,6 +382,9 @@ class FrameHandler {
 #if defined(VEDIRECT_USE_HEXFRAME)
   RxHexFrame hexframe_;
   HexFrameDecoder hexframe_decoder_;
+#if !defined(VEDIRECT_USE_TEXTFRAME)
+  uint8_t idle_last_byte_{0};  // see decode(): skips the TEXT Checksum byte when it is ':'
+#endif
 
   virtual void on_frame_hex_(const RxHexFrame &hexframe) {}
   virtual void on_frame_hex_error_(Error error) {}
@@ -388,14 +394,14 @@ class FrameHandler {
   // Save current TEXT frame state if an HEX frame appears in the middle.
   // Current VEDirect docs say this is not the case anymore but older fw
   // could interlave HEX frames into TEXT frames.
-  State frame_state_backup_;
+  State frame_state_backup_{State::Idle};
 
-  uint8_t text_checksum_;
+  uint8_t text_checksum_{0};
   // This is a statically preallocated storage for incoming records
   // TextRecord(s) will be added 'on-demand' (and reused on every new frame parsing)
   // Having 'nullptr' means the record has not been allocated yet..simple as that.
   TextRecord *text_records_[VEDIRECT_RECORDS_COUNT]{};
-  uint8_t text_records_count_;
+  uint8_t text_records_count_{0};
 
   // buffered pointers to current text record parsing
   TextRecord *text_record_;
