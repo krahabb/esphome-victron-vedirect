@@ -161,6 +161,83 @@ VEDIRECT_BINARY_ENTITY_BASE_SCHEMA = {
     cv.Optional(CONF_MASK): cv.uint32_t,
 }
 
+# Mirrors REG_DEF::UNITS and NumericRegister::UNIT_TO_DEVICE_CLASS (C++)
+_UNIT_TO_ENTITY_UNIT = {
+    "A": ("A", "current"),
+    "V": ("V", "voltage"),
+    "VA": ("VA", "apparent_power"),
+    "W": ("W", "power"),
+    "Ah": ("Ah", None),
+    "kWh": ("kWh", "energy"),
+    "SOC_PERCENTAGE": ("%", "battery"),
+    "PERCENTAGE": ("%", None),
+    "minute": ("min", "duration"),
+    "HOUR": ("h", "duration"),
+    "CELSIUS": ("°C", "temperature"),
+    "KELVIN": ("°C", "temperature"),
+}
+
+
+def _register_class_and_unit(register_config) -> tuple[ve_reg.CLASS | None, str | None]:
+    """Class and unit name of a validated 'register:' (predefined type or custom definition)."""
+    if isinstance(register_config, str):
+        reg_def = ve_reg.REG_DEFS[str(register_config)]
+        return reg_def.cls, reg_def.unit.name if reg_def.unit else None
+    for _cls in ve_reg.CLASS:
+        if (class_config := register_config.get(_cls.name.lower())) is not None:
+            unit = (
+                class_config.get(CONF_UNIT) if isinstance(class_config, dict) else None
+            )
+            if isinstance(unit, ve_reg.UNIT):
+                unit = unit.name
+            return _cls, str(unit) if unit is not None else None
+    return None, None
+
+
+def fill_unit_from_register(config):
+    """Since 2026.3 unit_of_measurement/device_class can't be set at runtime anymore,
+    so the C++ register init no longer applies them: fill them in here from the register
+    definition, unless configured explicitly."""
+    if CONF_REGISTER not in config:
+        return config
+    _cls, unit = _register_class_and_unit(config[CONF_REGISTER])
+    if _cls is not ve_reg.CLASS.NUMERIC or unit not in _UNIT_TO_ENTITY_UNIT:
+        return config
+    if ec.CONF_UNIT_OF_MEASUREMENT in config:
+        return config  # a unit set by hand might not fit the register device_class
+    entity_unit, device_class = _UNIT_TO_ENTITY_UNIT[unit]
+    config[ec.CONF_UNIT_OF_MEASUREMENT] = entity_unit
+    if device_class:
+        config.setdefault(ec.CONF_DEVICE_CLASS, device_class)
+    return config
+
+
+def validate_enum_register(config):
+    """Select entities only work on ENUM registers: on a custom register without 'enum:'
+    every value received was appended as a new option and selecting one crashed
+    (there's no ENUM_DEF to look the value up in)."""
+    if CONF_REGISTER in config:
+        _cls, _ = _register_class_and_unit(config[CONF_REGISTER])
+        if _cls is not ve_reg.CLASS.ENUM:
+            raise cv.Invalid(
+                "a select needs an ENUM register: add 'enum:' to the register definition",
+                path=[CONF_REGISTER],
+            )
+    return config
+
+
+def validate_enum_mask(config):
+    """A binary entity on an ENUM register is 'on' when the register equals 'mask':
+    without one it would compare against 0xFFFFFFFF and never be 'on'."""
+    if CONF_REGISTER in config and CONF_MASK not in config:
+        _cls, _ = _register_class_and_unit(config[CONF_REGISTER])
+        if _cls is ve_reg.CLASS.ENUM:
+            raise cv.Invalid(
+                "an ENUM register needs 'mask': the enum value for which this entity is on",
+                path=[CONF_MASK],
+            )
+    return config
+
 
 def global_object_construct(id_: cpp.ID, *args):
     obj = cpp.MockObj(id_, ".")

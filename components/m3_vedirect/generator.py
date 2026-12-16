@@ -137,7 +137,7 @@ def generate_docs():
 
         for doc_filename in (
             "docs/README.md",
-            "docs/configuration/REG_DEFS.md",
+            "docs/configuration/reg_defs.md",
         ):
             with Path(doc_filename).open(encoding="utf-8") as doc_file:
                 doc_src = doc_file.read()
@@ -323,13 +323,21 @@ def generate():
     _declare_mock_enum("TYPE", reg_defs, "REG_DEF")
     ve_reg_py.writelines(
         (
-            '\n\nREG_DEF = typing.NamedTuple("REG_DEF", [("flavor", str), ("cls", CLASS), ("register_id", int), ("access", ACCESS)])\n',
-            "REG_DEFS = {\n",
+            "\n\nclass REG_DEF(typing.NamedTuple):\n",
+            f"{INDENT_PY}flavor: str\n",
+            f"{INDENT_PY}cls: CLASS\n",
+            f"{INDENT_PY}register_id: int\n",
+            f"{INDENT_PY}access: ACCESS\n",
+            f"{INDENT_PY}unit: UNIT | None = None  # NUMERIC registers only\n",
+            "\n\nREG_DEFS = {\n",
         )
     )
     for reg_def_type, reg_def in reg_defs.items():
+        reg_def_cls = reg_def[1].split("_")[0]
+        # NUMERIC macros: (flavor, cls, id, label, access, data_type, unit, scale, text_scale)
+        reg_def_unit = f", UNIT.{reg_def[6]}" if reg_def_cls == "NUMERIC" else ""
         ve_reg_py.write(
-            f'{INDENT_PY}TYPE.{reg_def_type}.name: REG_DEF("{reg_def[0]}", CLASS.{reg_def[1].split("_")[0]}, {reg_def[2]}, ACCESS.{reg_def[4]}),\n'
+            f'{INDENT_PY}TYPE.{reg_def_type}.name: REG_DEF("{reg_def[0]}", CLASS.{reg_def_cls}, {reg_def[2]}, ACCESS.{reg_def[4]}{reg_def_unit}),\n'
         )
 
     ve_reg_py.write("}\n")
