@@ -62,7 +62,7 @@ void Manager::setup() {
 }
 
 void Manager::loop() {
-  const int millis_ = millis();
+  const uint32_t millis_ = millis();
   auto available = this->available();
   if (available) {
     uint8_t frame_buf[256];
@@ -78,16 +78,17 @@ void Manager::loop() {
       this->last_ping_tx_ = millis_;
     }
 #endif
-  } else {
-    if (this->connected_ && ((millis_ - this->last_frame_rx_) > VEDIRECT_LINK_TIMEOUT_MILLIS)) {
-      this->on_disconnected_();
-    }
+  }
+  // checked on every pass (not only when the line is idle) so that a stream of bytes carrying
+  // no valid frame (noise, wrong baud rate) still drops the link
+  if (this->connected_ && ((millis_ - this->last_frame_rx_) > VEDIRECT_LINK_TIMEOUT_MILLIS)) {
+    this->on_disconnected_();
   }
 
 #if defined(VEDIRECT_USE_HEXFRAME)
   // Checking requests timeouts
   if (auto request = this->requests_read_) {
-    if (request->timeout < millis_) {
+    if ((millis_ - request->sent_millis) > VEDIRECT_COMMAND_TIMEOUT_MILLIS) {
       this->request_response_(request, nullptr, Error::TIMEOUT);
     }
   }
@@ -266,6 +267,14 @@ bool Manager::request(HEXFRAME::COMMAND command, register_id_t register_id, cons
       this->requests_write_->command_get(register_id);
       break;
     case HEXFRAME::COMMAND::Set:
+      if (data_size > Request::MAX_SET_DATA_SIZE) {
+        ESP_LOGE(this->logtag_, "HEX FRAME: data too large (%zu bytes) for request (reg '0x%04X')", data_size,
+                 register_id);
+        if (callback) {
+          callback(nullptr, Error::CODING);
+        }
+        return false;
+      }
       this->requests_write_->command_set(register_id, data, data_size);
       break;
     default:
@@ -343,7 +352,7 @@ void Manager::on_disconnected_() {
 #if defined(VEDIRECT_USE_HEXFRAME)
 void Manager::request_trigger_(Request *request) {
   this->requests_read_ = request;
-  request->timeout = millis() + VEDIRECT_COMMAND_TIMEOUT_MILLIS;
+  request->sent_millis = millis();
   this->write_array((const uint8_t *) request->encoded(), request->encoded_size());
 }
 
@@ -383,7 +392,7 @@ void Manager::start_polling_(bool constants) {
   this->polling_constants_ = constants;
   auto polling_size = this->hex_registers_.size();
   if (polling_size) {
-    ESP_LOGD(this->logtag_, "Polling begin (%d registers)", polling_size);
+    ESP_LOGD(this->logtag_, "Polling begin (%zu registers)", polling_size);
     this->polling_registers_it_ = this->hex_registers_.begin();
     this->skip_polling_constants_();
     if (this->is_polling() && !this->is_request_pending()) {
@@ -410,6 +419,10 @@ void Manager::poll_next_register_() {
   // TODO: skip already updated registers and/or TEXT registers
   register_id_t register_id = this->polling_registers_it_->bucket_key();
   this->request_get(register_id, [this, register_id](const HexFrame *, uint8_t) {
+    // on_disconnected_() cancels polling (iterator at end) and then fails the pending requests,
+    // which runs this callback: nothing left to advance then.
+    if (this->polling_registers_it_.is_end())
+      return;
     while (register_id == this->polling_registers_it_->bucket_key()) {
       if ((++this->polling_registers_it_).is_end())
         break;
@@ -446,14 +459,21 @@ void Manager::on_frame_hex_(const RxHexFrame &hexframe) {
     switch (rx_command) {
       case HEXFRAME::COMMAND::Get:
       case HEXFRAME::COMMAND::Set:
-        this->request_response_(request, &hexframe,
-                                (request->command() != rx_command) || (request->register_id() != hexframe.register_id())
-                                    ? Error::UNEXPECTED
-                                    : (hexframe.flags() ? Error::FLAGS : Error::NONE));
+        if ((request->command() == rx_command) && (request->register_id() == hexframe.register_id())) {
+          this->request_response_(request, &hexframe, hexframe.flags() ? Error::FLAGS : Error::NONE);
+        } else {
+          // not the answer to the pending request (e.g. the late reply to one that already timed out):
+          // its data is still good for the register, but the pending request keeps waiting for its own
+          ESP_LOGD(this->logtag_, "HEX FRAME: reply '%s' doesn't match pending request '%s'", hexframe.encoded(),
+                   request->encoded());
+        }
         goto _forward_to_register;
       case HEXFRAME::COMMAND::PingResp:
-        this->request_response_(request, &hexframe,
-                                request->command() != HEXFRAME::COMMAND::Ping ? Error::UNEXPECTED : Error::NONE);
+        if (request->command() == HEXFRAME::COMMAND::Ping) {
+          this->request_response_(request, &hexframe, Error::NONE);
+        } else {
+          ESP_LOGD(this->logtag_, "HEX FRAME: ping reply doesn't match pending request '%s'", request->encoded());
+        }
         return;
       case HEXFRAME::COMMAND::Done:
         this->request_response_(request, &hexframe, Error::NONE);
@@ -465,7 +485,8 @@ void Manager::on_frame_hex_(const RxHexFrame &hexframe) {
         return;
     }
   } else {
-    ESP_LOGE(this->logtag_, "HEX FRAME: unexpected frame (no requests pending)");
+    // e.g. the late reply to a request that already timed out
+    ESP_LOGD(this->logtag_, "HEX FRAME: unexpected frame (no requests pending)");
     switch (rx_command) {
       case HEXFRAME::COMMAND::Get:
       case HEXFRAME::COMMAND::Set:
@@ -504,11 +525,9 @@ _forward_to_register:
 }
 
 void Manager::on_frame_hex_error_(FrameHandler::Error error) {
-  if (this->requests_read_) {
-    this->request_response_(this->requests_read_, nullptr, static_cast<Error>(error));
-  } else {
-    ESP_LOGE(this->logtag_, "HEX FRAME: unexpected error {%s} (no requests pending)", FRAME_ERRORS[error]);
-  }
+  // A garbled frame can't be matched to the pending request (it may well be an unrelated async frame),
+  // so don't fail that request here: it either gets its own reply or times out.
+  ESP_LOGW(this->logtag_, "HEX FRAME: decode error {%s}", FRAME_ERRORS[error]);
 }
 #endif  // #if defined(VEDIRECT_USE_HEXFRAME)
 

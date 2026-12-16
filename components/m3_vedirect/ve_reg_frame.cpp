@@ -231,13 +231,16 @@ void FrameHandler::decode(uint8_t *data_begin, uint8_t *data_end) {
     case State::Idle:
     handle_state_idle:
       while (data_begin < data_end) {
-        switch (*data_begin++) {
-          case ':':  // HEX FRAME
-            this->frame_hex_start_();
-            goto handle_state_hex;
-          default:
-            break;
+        data = *data_begin++;
+        // TEXT frames are not parsed in this build, but the device still sends them: their last
+        // record is "Checksum\t<byte>" and that byte can be ':'. A HEX frame never starts right
+        // after a '\t', so don't mistake it for one (it would end in a CODING error).
+        if ((data == ':') && (this->idle_last_byte_ != '\t')) {
+          this->idle_last_byte_ = data;
+          this->frame_hex_start_();
+          goto handle_state_hex;
         }
+        this->idle_last_byte_ = data;
       }
       break;
     case State::Hex:
