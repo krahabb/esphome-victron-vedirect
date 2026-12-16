@@ -249,7 +249,7 @@ void Manager::send_hexframe(const char *rawframe, bool addchecksum) {
     // written straight to the UART they'd interleave with a pending request and back-to-back
     // frames overrun the device (only the first of a burst would be served).
     // (With addchecksum == false the caller's checksum byte is still in the payload: sent as is.)
-    switch (addchecksum ? hexframe.command() : HEXFRAME::COMMAND::Async) {
+    switch (addchecksum ? hexframe.command() : (uint8_t) HEXFRAME::COMMAND::Async) {
       case HEXFRAME::COMMAND::Get:
         if (hexframe.size() >= 3) {
           this->request(HEXFRAME::COMMAND::Get, hexframe.register_id());
