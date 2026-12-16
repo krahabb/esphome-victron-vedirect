@@ -1,6 +1,9 @@
 #include "register.h"
 #include "manager.h"
 
+#if defined(VEDIRECT_USE_AUTO_CREATE)
+// Everything down to the matching #endif is only needed to build entities at runtime
+// (auto_create_entities); without it, none of the platforms' factories get linked.
 // Static initialization of the platform build functions table:
 // In case the corresponding platform is not included in the project
 // we'll try falling back to a reasonable substitute which most of the times
@@ -48,8 +51,12 @@
 #define SwitchBuildF BinarySensorBuildF
 #endif
 
+#endif  // defined(VEDIRECT_USE_AUTO_CREATE)
+
 namespace esphome {
 namespace m3_vedirect {
+
+#if defined(VEDIRECT_USE_AUTO_CREATE)
 
 Register::build_entity_func_t Register::BUILD_ENTITY_FUNC[Platform_COUNT] = {
     BinarySensorBuildF, NumberBuildF, SelectBuildF, SensorBuildF, SwitchBuildF, TextSensorBuildF,
@@ -90,6 +97,7 @@ Register *Register::drop_platform(Manager *manager, Platform platform) {
   }
   return Register::build_entity(nullptr, nullptr, nullptr);
 }
+#endif  // defined(VEDIRECT_USE_AUTO_CREATE)
 
 Register *Register::cascade_dispatcher_(Register *_register) {
   auto dispatcher = new RegisterDispatcher(this);
