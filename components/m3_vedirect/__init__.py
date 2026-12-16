@@ -412,6 +412,8 @@ class VEDirectPlatform:
     async def to_code(self, config: dict):
         manager = await cg.get_variable(config[CONF_VEDIRECT_ID])
         self._validate_platform(config)
+        # Tells register.cpp this platform's sources are part of the build (see issue #7).
+        define_symbol(f"VEDIRECT_USE_PLATFORM_{self.snake_name.upper()}")
         for entity_key, entity_config in config.items():
             if entity_key == CONF_VEDIRECT_ENTITIES:
                 for _entity_config in entity_config:

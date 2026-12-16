@@ -7,37 +7,41 @@
 // will finally resolve to TextSensor. If nothing else, we'll use Register::build_entity
 // which will just create a plain Register object which has no useful behavior
 // but will work as a (void) sink for data dispatching.
-#if defined(USE_TEXT_SENSOR)
+// NOTE: guard on our own VEDIRECT_USE_PLATFORM_* symbols (emitted by VEDirectPlatform.to_code), not on
+// esphome's USE_<PLATFORM>: those are defined as soon as ANY component uses that platform (e.g. a gpio switch),
+// while our platform sources (e.g. switch/switch.h) are only copied into the build when the m3_vedirect
+// platform itself is configured (issue #7).
+#if defined(VEDIRECT_USE_PLATFORM_TEXT_SENSOR)
 #include "text_sensor/text_sensor.h"
 #define TextSensorBuildF TextSensor::build_entity
 #else
 #define TextSensorBuildF Register::build_entity
 #endif
-#if defined(USE_SELECT)
+#if defined(VEDIRECT_USE_PLATFORM_SELECT)
 #include "select/select.h"
 #define SelectBuildF Select::build_entity
 #else
 #define SelectBuildF TextSensorBuildF
 #endif
-#if defined(USE_SENSOR)
+#if defined(VEDIRECT_USE_PLATFORM_SENSOR)
 #include "sensor/sensor.h"
 #define SensorBuildF Sensor::build_entity
 #else
 #define SensorBuildF TextSensorBuildF
 #endif
-#if defined(USE_NUMBER)
+#if defined(VEDIRECT_USE_PLATFORM_NUMBER)
 #include "number/number.h"
 #define NumberBuildF Number::build_entity
 #else
 #define NumberBuildF SensorBuildF
 #endif
-#if defined(USE_BINARY_SENSOR)
+#if defined(VEDIRECT_USE_PLATFORM_BINARY_SENSOR)
 #include "binary_sensor/binary_sensor.h"
 #define BinarySensorBuildF BinarySensor::build_entity
 #else
 #define BinarySensorBuildF TextSensorBuildF
 #endif
-#if defined(USE_SWITCH)
+#if defined(VEDIRECT_USE_PLATFORM_SWITCH)
 #include "switch/switch.h"
 #define SwitchBuildF Switch::build_entity
 #else
