@@ -1,51 +1,62 @@
 #include "register.h"
 #include "manager.h"
 
+#if defined(VEDIRECT_USE_AUTO_CREATE)
+// Everything down to the matching #endif is only needed to build entities at runtime
+// (auto_create_entities); without it, none of the platforms' factories get linked.
 // Static initialization of the platform build functions table:
 // In case the corresponding platform is not included in the project
 // we'll try falling back to a reasonable substitute which most of the times
 // will finally resolve to TextSensor. If nothing else, we'll use Register::build_entity
 // which will just create a plain Register object which has no useful behavior
 // but will work as a (void) sink for data dispatching.
-#if defined(USE_TEXT_SENSOR)
+// NOTE: guard on our own VEDIRECT_USE_PLATFORM_* symbols (emitted by VEDirectPlatform.to_code), not on
+// esphome's USE_<PLATFORM>: those are defined as soon as ANY component uses that platform (e.g. a gpio switch),
+// while our platform sources (e.g. switch/switch.h) are only copied into the build when the m3_vedirect
+// platform itself is configured (issue #7).
+#if defined(VEDIRECT_USE_PLATFORM_TEXT_SENSOR)
 #include "text_sensor/text_sensor.h"
 #define TextSensorBuildF TextSensor::build_entity
 #else
 #define TextSensorBuildF Register::build_entity
 #endif
-#if defined(USE_SELECT)
+#if defined(VEDIRECT_USE_PLATFORM_SELECT)
 #include "select/select.h"
 #define SelectBuildF Select::build_entity
 #else
 #define SelectBuildF TextSensorBuildF
 #endif
-#if defined(USE_SENSOR)
+#if defined(VEDIRECT_USE_PLATFORM_SENSOR)
 #include "sensor/sensor.h"
 #define SensorBuildF Sensor::build_entity
 #else
 #define SensorBuildF TextSensorBuildF
 #endif
-#if defined(USE_NUMBER)
+#if defined(VEDIRECT_USE_PLATFORM_NUMBER)
 #include "number/number.h"
 #define NumberBuildF Number::build_entity
 #else
 #define NumberBuildF SensorBuildF
 #endif
-#if defined(USE_BINARY_SENSOR)
+#if defined(VEDIRECT_USE_PLATFORM_BINARY_SENSOR)
 #include "binary_sensor/binary_sensor.h"
 #define BinarySensorBuildF BinarySensor::build_entity
 #else
 #define BinarySensorBuildF TextSensorBuildF
 #endif
-#if defined(USE_SWITCH)
+#if defined(VEDIRECT_USE_PLATFORM_SWITCH)
 #include "switch/switch.h"
 #define SwitchBuildF Switch::build_entity
 #else
 #define SwitchBuildF BinarySensorBuildF
 #endif
 
+#endif  // defined(VEDIRECT_USE_AUTO_CREATE)
+
 namespace esphome {
 namespace m3_vedirect {
+
+#if defined(VEDIRECT_USE_AUTO_CREATE)
 
 Register::build_entity_func_t Register::BUILD_ENTITY_FUNC[Platform_COUNT] = {
     BinarySensorBuildF, NumberBuildF, SelectBuildF, SensorBuildF, SwitchBuildF, TextSensorBuildF,
@@ -86,6 +97,7 @@ Register *Register::drop_platform(Manager *manager, Platform platform) {
   }
   return Register::build_entity(nullptr, nullptr, nullptr);
 }
+#endif  // defined(VEDIRECT_USE_AUTO_CREATE)
 
 Register *Register::cascade_dispatcher_(Register *_register) {
   auto dispatcher = new RegisterDispatcher(this);

@@ -11,6 +11,7 @@
 namespace esphome {
 namespace m3_vedirect {
 
+#if defined(VEDIRECT_USE_AUTO_CREATE)
 Register *Number::build_entity(Manager *manager, const REG_DEF *reg_def, const char *name) {
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 8, 0)
   if (App.get_numbers().size() >= ESPHOME_ENTITY_NUMBER_COUNT) {
@@ -27,6 +28,7 @@ Register *Number::build_entity(Manager *manager, const REG_DEF *reg_def, const c
 #endif
   return entity;
 }
+#endif  // defined(VEDIRECT_USE_AUTO_CREATE)
 
 void Number::link_disconnected_() {
   if (this->has_state()) {
