@@ -25,6 +25,10 @@ class Number final : public WritableRegister, public NumericRegister, public esp
   /// @return the newly created TextSensor->Register entity
   static Register *build_entity(Manager *manager, const REG_DEF *reg_def, const char *name);
 
+  /// @brief Uses the register's own resolution as 'step' (called by yaml generated code when no 'step'
+  /// is configured, since number::register_number() would otherwise leave it NaN).
+  void set_default_step() { this->traits.set_step(this->hex_scale_); }
+
  protected:
   friend class Manager;
   void link_disconnected_() override;

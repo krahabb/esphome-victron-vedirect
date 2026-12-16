@@ -64,9 +64,23 @@ void Number::init_reg_def_() {
 
 #if defined(VEDIRECT_USE_HEXFRAME)
 void Number::control(float value) {
-  // Assuming 'value' is not out of range of the underlying data type, this code
-  // should work for both signed/unsigned quantities
-  this->request_set_((int) std::roundf(value / this->hex_scale_), [this](const HexFrame *frame, uint8_t error) {
+  // Register range per data type. The top value is excluded: it's VEDirect's 'not available' marker.
+  static constexpr int64_t RAW_MIN[HEXFRAME::DATA_TYPE::_COUNT] = {0, 0, 0, 0, INT8_MIN, INT16_MIN, INT32_MIN};
+  static constexpr int64_t RAW_MAX[HEXFRAME::DATA_TYPE::_COUNT] = {
+      0, UINT8_MAX - 1, UINT16_MAX - 1, UINT32_MAX - 1, INT8_MAX - 1, INT16_MAX - 1, INT32_MAX - 1};
+  auto data_type = this->reg_def_->data_type;
+  double scaled = (double) value / this->hex_scale_;
+  if (this->parse_hex_ == parse_hex_kelvin_) {
+    scaled += 27316;  // inverse of parse_hex_kelvin_: the register carries kelvin, we show celsius
+  }
+  if (!std::isfinite(scaled) || (data_type >= HEXFRAME::DATA_TYPE::_COUNT) || (data_type == HEXFRAME::DATA_TYPE::VARIADIC) ||
+      (std::llround(scaled) < RAW_MIN[data_type]) || (std::llround(scaled) > RAW_MAX[data_type])) {
+    ESP_LOGW(this->manager->get_logtag(), "Number: value %f out of range for register 0x%04X, write refused", value,
+             this->reg_def_->register_id);
+    this->publish_state(this->state);
+    return;
+  }
+  this->request_set_((uint32_t) std::llround(scaled), [this](const HexFrame *frame, uint8_t error) {
     if (error) {
       // Error or timeout..resend actual state since it looks like HA esphome does optimistic
       // updates in it's HA entity instance...

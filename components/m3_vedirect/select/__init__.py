@@ -18,6 +18,7 @@ PLATFORM = VEDirectPlatform(
     (ve_reg.CLASS.ENUM,),
     False,
     register_entity=_register_select,
+    writable=True,
 )
 
 CONFIG_SCHEMA = PLATFORM.CONFIG_SCHEMA
