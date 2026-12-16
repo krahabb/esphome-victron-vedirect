@@ -245,6 +245,33 @@ void Manager::send_hexframe(const HexFrame &hexframe) {
 void Manager::send_hexframe(const char *rawframe, bool addchecksum) {
   HexFrameT<VEDIRECT_HEXFRAME_MAX_SIZE> hexframe;
   if (HexFrame::DecodeResult::Valid == hexframe.decode(rawframe, addchecksum)) {
+    // Commands expecting a reply go through the request queue like the entities' own requests:
+    // written straight to the UART they'd interleave with a pending request and back-to-back
+    // frames overrun the device (only the first of a burst would be served).
+    // (With addchecksum == false the caller's checksum byte is still in the payload: sent as is.)
+    switch (addchecksum ? hexframe.command() : HEXFRAME::COMMAND::Async) {
+      case HEXFRAME::COMMAND::Get:
+        if (hexframe.size() >= 3) {
+          this->request(HEXFRAME::COMMAND::Get, hexframe.register_id());
+          return;
+        }
+        break;
+      case HEXFRAME::COMMAND::Set:
+        if ((hexframe.size() >= 4) && (hexframe.data_size() <= (int) Request::MAX_SET_DATA_SIZE)) {
+          this->request(HEXFRAME::COMMAND::Set, hexframe.register_id(), hexframe.data_begin(),
+                        hexframe.data_size() > 0 ? hexframe.data_size() : 0);
+          return;
+        }
+        break;
+      case HEXFRAME::COMMAND::Ping:
+      case HEXFRAME::COMMAND::AppVersion:
+      case HEXFRAME::COMMAND::ProductId:
+        this->request((HEXFRAME::COMMAND) hexframe.command());
+        return;
+      default:
+        // e.g. Restart (no reply) or commands we don't know: sent as they are
+        break;
+    }
     this->send_hexframe(hexframe);
   } else {
     ESP_LOGE(this->logtag_, "HEX FRAME: wrong encoding on request to send %s", rawframe);
