@@ -70,14 +70,14 @@ struct BITMASK_DEF : public ENUM_DEF {
 };
 
 // declare the enum helpers structs for BITMASK/ENUM registers
-#define _DEF_ENUM_VOID N
-#define _DEF_ENUM_BOOLEAN N
-#define _DEF_ENUM_BITMASK Y
-#define _DEF_ENUM_BITMASK_S N
-#define _DEF_ENUM_ENUM Y
-#define _DEF_ENUM_ENUM_S N
-#define _DEF_ENUM_NUMERIC N
-#define _DEF_ENUM_STRING N
+#define _DEF_ENUM_VOID M3VE_N
+#define _DEF_ENUM_BOOLEAN M3VE_N
+#define _DEF_ENUM_BITMASK M3VE_Y
+#define _DEF_ENUM_BITMASK_S M3VE_N
+#define _DEF_ENUM_ENUM M3VE_Y
+#define _DEF_ENUM_ENUM_S M3VE_N
+#define _DEF_ENUM_NUMERIC M3VE_N
+#define _DEF_ENUM_STRING M3VE_N
 #define _ENUMS_ITEM(enum, value) enum = value
 #define _DECLARE_ENUMS(cls, register_id, label, ...) \
   struct VE_REG_##label##_##cls : public cls##_DEF { \
@@ -86,12 +86,12 @@ struct BITMASK_DEF : public ENUM_DEF {
   }; \
   extern cls##_DEF VE_REG_##label##_##cls##_DEF;
 #define DECLARE_ENUMS(flavor, cls, register_id, label, ...) \
-  IF(DEF_##flavor)(IF(_DEF_ENUM_##cls)(_DECLARE_ENUMS(cls, register_id, label, ...)))
+  M3VE_IF(DEF_##flavor)(M3VE_IF(_DEF_ENUM_##cls)(_DECLARE_ENUMS(cls, register_id, label, ...)))
 
 REGISTERS_COMMON(DECLARE_ENUMS)
 
 struct REG_DEF {
-#define DECLARE_REG_LABEL(flavor, cls, register_id, label, ...) IF(DEF_##flavor)(label, )
+#define DECLARE_REG_LABEL(flavor, cls, register_id, label, ...) M3VE_IF(DEF_##flavor)(label, )
   enum TYPE : uint16_t { REGISTERS_COMMON(DECLARE_REG_LABEL) TYPE_COUNT };
 #undef DECLARE_REG_LABEL
 
@@ -133,7 +133,7 @@ struct REG_DEF {
     KELVIN,
     UNIT_COUNT,
   };
-  static const char *UNITS[UNIT::UNIT_COUNT];
+  static const char *const UNITS[UNIT::UNIT_COUNT];
 
   enum SCALE : uint8_t {
     S_1,
@@ -172,7 +172,7 @@ struct REG_DEF {
   // EspHome code generation
 
   /// @brief Acting as a versatile default constructor
-  REG_DEF(register_id_t register_id = REGISTER_UNDEFINED, DATA_TYPE data_type = DATA_TYPE::VARIADIC,
+  constexpr REG_DEF(register_id_t register_id = REGISTER_UNDEFINED, DATA_TYPE data_type = DATA_TYPE::VARIADIC,
           CLASS cls = CLASS::VOID, ENUM_DEF *enum_def = nullptr)
       : register_id(register_id),
         label(nullptr),
@@ -182,7 +182,7 @@ struct REG_DEF {
         enum_def(enum_def) {}
 
   /// @brief Constructor for NUMERIC register definitions
-  REG_DEF(register_id_t register_id, DATA_TYPE data_type, UNIT unit, SCALE scale, SCALE text_scale)
+  constexpr REG_DEF(register_id_t register_id, DATA_TYPE data_type, UNIT unit, SCALE scale, SCALE text_scale)
       : register_id(register_id),
         label(nullptr),
         cls(CLASS::NUMERIC),
@@ -195,7 +195,7 @@ struct REG_DEF {
   // These other constructors are suited for usage in REGISTERS_COMMON(DEFINE_REG_DEF)
 
   /// @brief Constructor for VOID, BOOLEAN, or STRING register definitions
-  REG_DEF(register_id_t register_id, const char *label, CLASS cls, ACCESS access)
+  constexpr REG_DEF(register_id_t register_id, const char *label, CLASS cls, ACCESS access)
       : register_id(register_id),
         label(label),
         cls(cls),
@@ -203,7 +203,7 @@ struct REG_DEF {
         data_type(cls == CLASS::BOOLEAN ? DATA_TYPE::UN8 : DATA_TYPE::VARIADIC),
         enum_def(nullptr) {}
   /// @brief Constructor for BITMASK registers definitions
-  REG_DEF(register_id_t register_id, const char *label, ACCESS access, DATA_TYPE data_type, ENUM_DEF *enum_def)
+  constexpr REG_DEF(register_id_t register_id, const char *label, ACCESS access, DATA_TYPE data_type, ENUM_DEF *enum_def)
       : register_id(register_id),
         label(label),
         cls(CLASS::BITMASK),
@@ -211,7 +211,7 @@ struct REG_DEF {
         data_type(data_type),
         enum_def(enum_def) {}
   /// @brief Constructor for ENUM registers definitions
-  REG_DEF(register_id_t register_id, const char *label, ACCESS access, ENUM_DEF *enum_def)
+  constexpr REG_DEF(register_id_t register_id, const char *label, ACCESS access, ENUM_DEF *enum_def)
       : register_id(register_id),
         label(label),
         cls(CLASS::ENUM),
@@ -219,7 +219,7 @@ struct REG_DEF {
         data_type(DATA_TYPE::UN8),
         enum_def(enum_def) {}
   /// @brief Constructor for NUMERIC registers definitions
-  REG_DEF(register_id_t register_id, const char *label, ACCESS access, DATA_TYPE data_type, UNIT unit, SCALE scale,
+  constexpr REG_DEF(register_id_t register_id, const char *label, ACCESS access, DATA_TYPE data_type, UNIT unit, SCALE scale,
           SCALE text_scale)
       : register_id(register_id),
         label(label),
@@ -239,10 +239,10 @@ struct TEXT_DEF {
   const REG_DEF::TYPE register_type;
 
   // Constructor used when register_type is a valid mapping to a REG_DEF
-  TEXT_DEF(const char *label, REG_DEF::TYPE register_type) : label(label), register_type(register_type) {}
+  constexpr TEXT_DEF(const char *label, REG_DEF::TYPE register_type) : label(label), register_type(register_type) {}
 
   // Constructor for default unknown/untyped field
-  TEXT_DEF() : label(nullptr), register_type(REG_DEF::TYPE::TYPE_COUNT) {}
+  constexpr TEXT_DEF() : label(nullptr), register_type(REG_DEF::TYPE::TYPE_COUNT) {}
 
   bool operator<(const char *label) const { return strcmp(this->label, label) < 0; }
   static const TEXT_DEF DEFS[];
