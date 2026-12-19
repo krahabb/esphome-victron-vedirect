@@ -9,6 +9,9 @@ on:
 
 jobs:
     test_samples:
+        # Scheduled (nightly) runs only in the main repository: forks would otherwise run them
+        # silently on their owner's Actions minutes (#10). Push/PR/manual runs work everywhere.
+        if: github.event_name != 'schedule' || github.repository == 'krahabb/esphome-victron-vedirect'
         runs-on: ubuntu-latest
         strategy:
             matrix:

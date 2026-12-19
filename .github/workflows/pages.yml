@@ -29,6 +29,8 @@ concurrency:
 jobs:
   # Build job
   build:
+    # On forks, only when started by hand (forks usually have no Pages site configured)
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'krahabb/esphome-victron-vedirect'
     runs-on: ubuntu-latest
     defaults:
       run:
