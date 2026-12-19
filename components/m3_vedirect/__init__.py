@@ -141,7 +141,7 @@ VEDIRECT_REGISTER_CLASS_SCHEMAS = {
         {
             cv.Optional(CONF_SCALE, default=1): validate_numeric_scale(),
             cv.Optional(CONF_TEXT_SCALE): validate_numeric_scale(),
-            cv.Optional(CONF_UNIT, default=ve_reg.UNIT.NONE): validate_mock_enum(
+            cv.Optional(CONF_UNIT, default=ve_reg.UNIT.NONE.name): validate_mock_enum(
                 ve_reg.UNIT
             ),
         }
@@ -229,6 +229,22 @@ def deflate_flavors(flavors: typing.Iterable):
     return deflated_flavors
 
 
+def _validate_writable_register(config):
+    """A custom register written by an entity needs a data_type: without one (VARIADIC)
+    the size of the payload is unknown and the Set frame would carry no data."""
+    register_config = config[CONF_REGISTER]
+    if (
+        isinstance(register_config, dict)
+        and str(register_config[CONF_DATA_TYPE]).upper()
+        == ve_reg.DATA_TYPE.VARIADIC.name
+    ):
+        raise cv.Invalid(
+            "a 'data_type' (e.g. un8, un16) is required for a register this entity writes to",
+            path=[CONF_REGISTER, CONF_DATA_TYPE],
+        )
+    return config
+
+
 class VEDirectPlatform:
     """Helper platform descriptor to automate component platforms generator files."""
 
@@ -267,6 +283,7 @@ class VEDirectPlatform:
         register_entity: (
             RegisterEntityT | None
         ) = None,  # optional custom register_entity function
+        writable: bool = False,  # entities of this platform write to their register
     ):
         self.snake_name = snake_name
         self.class_name = "".join([p.capitalize() for p in snake_name.split("_")])
@@ -305,6 +322,10 @@ class VEDirectPlatform:
             },
             *vedirect_schemas,
         )
+        if writable:
+            self.vedirect_schema = cv.All(
+                self.vedirect_schema, _validate_writable_register
+            )
 
     @property
     def CONFIG_SCHEMA(self):

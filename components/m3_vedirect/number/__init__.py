@@ -14,6 +14,8 @@ async def _register_number(var, config):
         max_value=config.get(ec.CONF_MAX_VALUE, cg.NAN),
         step=config.get(ec.CONF_STEP, cg.NAN),
     )
+    if ec.CONF_STEP not in config:
+        cg.add(var.set_default_step())
 
 
 PLATFORM = VEDirectPlatform(
@@ -25,9 +27,10 @@ PLATFORM = VEDirectPlatform(
     {
         cv.Optional(ec.CONF_MIN_VALUE): cv.float_,
         cv.Optional(ec.CONF_MAX_VALUE): cv.float_,
-        cv.Optional(ec.CONF_STEP): cv.positive_float,
+        cv.Optional(ec.CONF_STEP): cv.float_range(min=0, min_included=False),
     },
     register_entity=_register_number,
+    writable=True,
 )
 
 CONFIG_SCHEMA = PLATFORM.CONFIG_SCHEMA

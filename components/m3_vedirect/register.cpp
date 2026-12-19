@@ -1,4 +1,5 @@
 #include "register.h"
+#include "esphome/core/log.h"
 #include "manager.h"
 
 // Static initialization of the platform build functions table:
@@ -98,8 +99,16 @@ Register *Register::cascade_dispatcher_(Register *_register) {
 
 #if defined(VEDIRECT_USE_HEXFRAME)
 void WritableRegister::request_set_(uint32_t value, std::function<void(const HexFrame *, uint8_t)> &&callback) {
-  this->manager->request_set(this->reg_def_->register_id, &value,
-                             HEXFRAME::DATA_TYPE_TO_SIZE[this->reg_def_->data_type], std::move(callback));
+  auto data_size = HEXFRAME::DATA_TYPE_TO_SIZE[this->reg_def_->data_type];
+  if (!data_size) {
+    // untyped (VARIADIC) register: we don't know how many bytes to send
+    ESP_LOGE(this->manager->get_logtag(), "Register 0x%04X has no data_type: write refused",
+             this->reg_def_->register_id);
+    if (callback)
+      callback(nullptr, Manager::Error::CODING);
+    return;
+  }
+  this->manager->request_set(this->reg_def_->register_id, &value, data_size, std::move(callback));
 }
 #endif
 
