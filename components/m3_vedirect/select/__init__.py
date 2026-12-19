@@ -1,6 +1,7 @@
 from esphome.components import select
+import esphome.config_validation as cv
 
-from .. import VEDirectPlatform, ve_reg
+from .. import VEDirectPlatform, validate_enum_register, ve_reg
 
 
 async def _register_select(var, config):
@@ -20,6 +21,8 @@ PLATFORM = VEDirectPlatform(
     register_entity=_register_select,
     writable=True,
 )
+
+PLATFORM.vedirect_schema = cv.All(PLATFORM.vedirect_schema, validate_enum_register)
 
 CONFIG_SCHEMA = PLATFORM.CONFIG_SCHEMA
 

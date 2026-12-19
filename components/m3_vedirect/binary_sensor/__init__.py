@@ -1,6 +1,13 @@
 from esphome.components import binary_sensor
 
-from .. import VEDIRECT_BINARY_ENTITY_BASE_SCHEMA, VEDirectPlatform, ve_reg
+import esphome.config_validation as cv
+
+from .. import (
+    VEDIRECT_BINARY_ENTITY_BASE_SCHEMA,
+    VEDirectPlatform,
+    validate_enum_mask,
+    ve_reg,
+)
 
 # Manager special sensors
 _diagnostic_binary_sensor_schema = binary_sensor.binary_sensor_schema(
@@ -20,6 +27,8 @@ PLATFORM = VEDirectPlatform(
     True,
     VEDIRECT_BINARY_ENTITY_BASE_SCHEMA,
 )
+
+PLATFORM.vedirect_schema = cv.All(PLATFORM.vedirect_schema, validate_enum_mask)
 
 CONFIG_SCHEMA = PLATFORM.CONFIG_SCHEMA
 

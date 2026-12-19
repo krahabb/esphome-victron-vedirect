@@ -3,7 +3,7 @@ from esphome.components import number
 import esphome.config_validation as cv
 import esphome.const as ec
 
-from .. import VEDirectPlatform, ve_reg
+from .. import ESPHOME_VERSION, VEDirectPlatform, fill_unit_from_register, ve_reg
 
 
 async def _register_number(var, config):
@@ -32,6 +32,9 @@ PLATFORM = VEDirectPlatform(
     register_entity=_register_number,
     writable=True,
 )
+
+if cv.Version(2026, 3, 0) <= ESPHOME_VERSION:
+    PLATFORM.vedirect_schema = cv.All(PLATFORM.vedirect_schema, fill_unit_from_register)
 
 CONFIG_SCHEMA = PLATFORM.CONFIG_SCHEMA
 
