@@ -513,6 +513,17 @@ CONFIG_SCHEMA = (
     .add_extra(validate_manager)
 )
 
+# VE.Direct is fixed at 19200 8N1: catch a mistyped uart bus at validation time
+# instead of a node that just never connects.
+FINAL_VALIDATE_SCHEMA = uart.final_validate_device_schema(
+    "m3_vedirect",
+    baud_rate=19200,
+    require_rx=True,
+    data_bits=8,
+    parity="NONE",
+    stop_bits=1,
+)
+
 
 async def to_code(config: dict):
     """
