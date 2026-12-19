@@ -44,8 +44,10 @@ struct hash_textlabel {
     // validated on the actual set of VEDirect TEXT labels.
     // this looks like a good trade-off between speed, size, and collisions
     unsigned char hash = *s;
-    while (auto _s = *++s) {
-      hash = (hash << 1) + _s;
+    if (hash) {  // an empty label (malformed "\t..." line) must not read past its terminator
+      while (auto _s = *++s) {
+        hash = (hash << 1) + _s;
+      }
     }
     return hash;
   }
@@ -296,7 +298,7 @@ class Manager : public uart::UARTDevice, public Component, protected FrameHandle
   static Manager *list_;
   Manager *next_;
   // component config
-  const char *logtag_;
+  const char *logtag_{"m3_vedirect"};
   const char *vedirect_id_{nullptr};
   const char *vedirect_name_{nullptr};
 
@@ -304,19 +306,19 @@ class Manager : public uart::UARTDevice, public Component, protected FrameHandle
 
   // component state
   bool connected_{false};
-  int last_rx_{0};
-  int last_frame_rx_{0};
+  uint32_t last_rx_{0};
+  uint32_t last_frame_rx_{0};
 
   inline void on_connected_();
   inline void on_disconnected_();
 
 #if defined(VEDIRECT_USE_HEXFRAME)
   bool auto_create_hex_entities_{false};
-  int ping_timeout_{VEDIRECT_PING_TIMEOUT_MILLIS};
+  uint32_t ping_timeout_{VEDIRECT_PING_TIMEOUT_MILLIS};
 
-  int last_ping_tx_{0};
-  int polling_interval_{0};
-  int last_polling_{0};
+  uint32_t last_ping_tx_{0};
+  uint32_t polling_interval_{0};
+  uint32_t last_polling_{0};
   bool polling_constants_{true};
 
   // @todo: move to a conditional compilation so we only add this code when actually used
@@ -326,8 +328,10 @@ class Manager : public uart::UARTDevice, public Component, protected FrameHandle
   /// @brief Context class for a request for an HEX command/request with transaction management
   /// so that the response (either succesfull or not) could be tracked and processed accordingly.
   struct Request : public HexFrameT<7> {
+    // command(1) + register id(2) + flags(1) + data: room left for a Set payload
+    static constexpr size_t MAX_SET_DATA_SIZE = ALLOCATED_DATA_SIZE + 1 - 4;
     request_callback_t callback;
-    int timeout;
+    uint32_t sent_millis;
   } requests_[VEDIRECT_REQUEST_QUEUE_SIZE];
   Request *requests_read_{nullptr};
   Request *requests_write_{requests_};
