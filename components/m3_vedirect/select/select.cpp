@@ -29,7 +29,7 @@ static const char *const TAG = "m3_vedirect.select";
 #endif
 
 Register *Select::build_entity(Manager *manager, const REG_DEF *reg_def, const char *name) {
-#if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 8, 0)
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 8, 0) && !defined(VEDIRECT_RUNTIME_ENTITIES_UNSUPPORTED)
   if (App.get_selects().size() >= ESPHOME_ENTITY_SELECT_COUNT) {
     return Register::drop_platform(manager, Platform::Select);
   }
@@ -246,7 +246,7 @@ void Select::publish_unknown_() {
   ESP_LOGD(TAG, "'%s': Sending state 'unknown' (index %zi)", VEDIRECT_LOG_NAME(this), static_cast<size_t>(-1));
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 11, 0)
   this->active_index_ = static_cast<size_t>(-1);
-#if defined(USE_CONTROLLER_REGISTRY)
+#if defined(USE_SELECT) && defined(USE_CONTROLLER_REGISTRY)
   ControllerRegistry::notify_select_update(this);
 #endif
 #else
