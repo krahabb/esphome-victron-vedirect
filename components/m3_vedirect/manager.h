@@ -24,7 +24,12 @@
 // - 2026.1 removed EntityBase::set_object_id (object_id is derived from the name)
 // - 2026.3 removed EntityBase::set_name (no runtime naming API in 2026.3/2026.4)
 // - 2026.5 added App.register_<entity>(obj, name, object_id_hash, entity_fields)
-#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 5, 0)
+// - 2026.12 forbids creating entities at run time (App.register_<entity> is a static_assert):
+//   auto-created registers fall back to plain (entity-less) Register objects, see register.cpp.
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+#define VEDIRECT_RUNTIME_ENTITIES_UNSUPPORTED
+#define VEDIRECT_REGISTER_ENTITY(manager, entity, reg_def, name, type) ((void) 0)
+#elif ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 5, 0)
 #define VEDIRECT_REGISTER_ENTITY(manager, entity, reg_def, name, type) \
   App.register_##type(entity, (manager)->build_entity_name(reg_def, name), 0, 0)
 #elif ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 3, 0)

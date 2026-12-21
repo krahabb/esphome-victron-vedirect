@@ -59,9 +59,18 @@ namespace m3_vedirect {
 
 #if defined(VEDIRECT_USE_AUTO_CREATE)
 
+#ifdef VEDIRECT_RUNTIME_ENTITIES_UNSUPPORTED
+// ESPHome >= 2026.12: entities can only come from YAML (code generation). Auto-created
+// registers are still parsed/polled but are not exposed as entities.
+Register::build_entity_func_t Register::BUILD_ENTITY_FUNC[Platform_COUNT] = {
+    Register::build_entity, Register::build_entity, Register::build_entity,
+    Register::build_entity, Register::build_entity, Register::build_entity,
+};
+#else
 Register::build_entity_func_t Register::BUILD_ENTITY_FUNC[Platform_COUNT] = {
     BinarySensorBuildF, NumberBuildF, SelectBuildF, SensorBuildF, SwitchBuildF, TextSensorBuildF,
 };
+#endif
 const Register::Platform Register::REGDEF_FACTORY_MAP[REG_DEF::CLASS::CLASS_COUNT][REG_DEF::ACCESS::ACCESS_COUNT] = {
     // VOID
     {TextSensor, TextSensor, TextSensor},

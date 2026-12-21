@@ -38,6 +38,13 @@ jobs:
                 python -m pip install --upgrade pip
                 pip install esphome
 
+            - name: Build the component from this checkout
+              # The samples load the component from GitHub (main) so that users can copy them as is.
+              # Point them at the checked-out code instead, so a push or PR tests its own changes.
+              run: |
+                perl -pi -e 's#^(\s*)source: github://krahabb/esphome-victron-vedirect$#$1source:\n$1  type: local\n$1  path: $ENV{GITHUB_WORKSPACE}/components#' docs/samples/*.yaml
+                grep -q "path: $GITHUB_WORKSPACE/components" "./docs/samples/${{matrix.source}}"
+
             - name: Compile
               run: |
                 esphome -q -s platform ${{matrix.platform}} compile "./docs/samples/${{matrix.source}}"

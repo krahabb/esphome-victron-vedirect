@@ -1,5 +1,6 @@
 import enum
 from functools import partial
+import logging
 import typing
 
 from esphome import automation
@@ -17,6 +18,11 @@ DEPENDENCIES = ["uart"]
 MULTI_CONF = True
 
 ESPHOME_VERSION = cv.Version.parse(ec.__version__)
+# ESPHome 2026.12 removed run time entity creation (App.register_<entity>):
+# auto-created registers are still decoded but are not exposed as entities.
+RUNTIME_ENTITIES_SUPPORTED = ESPHOME_VERSION < cv.Version(2026, 12, 0)
+
+_LOGGER = logging.getLogger(__name__)
 
 ENUM_DEF_struct = ve_reg.ns.struct("ENUM_DEF")
 ENUM_DEF_LOOKUP_DEF_struct = ENUM_DEF_struct.struct("LOOKUP_DEF")
@@ -527,8 +533,10 @@ class VEDirectPlatform:
                 entity = await self.new_base_entity(entity_config)
                 cg.add(getattr(manager, f"set_{entity_key}")(entity))
 
-        if cv.Version(2025, 8, 0) <= ESPHOME_VERSION and manager_auto_creates(
-            MANAGERS_CONFIG[config[CONF_VEDIRECT_ID]]
+        if (
+            cv.Version(2025, 8, 0) <= ESPHOME_VERSION
+            and RUNTIME_ENTITIES_SUPPORTED
+            and manager_auto_creates(MANAGERS_CONFIG[config[CONF_VEDIRECT_ID]])
         ):
             # Platforms entities vectors are now statically pre-allocated so we have
             # to tell EspHome core how many entities we want. This is especially needed for dynamically
@@ -561,6 +569,16 @@ def validate_manager(config):
     # platforms configuration. Especially the 'flavor' setting might affect
     # some other validators.
     MANAGERS_CONFIG[config[ec.CONF_ID]] = config
+    if not RUNTIME_ENTITIES_SUPPORTED and manager_auto_creates(config):
+        _LOGGER.warning(
+            "m3_vedirect '%s': ESPHome %s no longer supports creating entities at run time, "
+            "so '%s' won't expose any entity. Declare the entities you need in YAML "
+            "(and set '%s: false' to silence this warning).",
+            config[ec.CONF_ID],
+            ESPHOME_VERSION,
+            CONF_AUTO_CREATE_ENTITIES,
+            CONF_AUTO_CREATE_ENTITIES,
+        )
     return config
 
 
