@@ -1,13 +1,7 @@
 #include "select.h"
 #include "esphome/core/application.h"
-#if ESPHOME_VERSION_CODE < VERSION_CODE(2025, 11, 0)
-#ifdef USE_API
-#include "esphome/components/api/api_server.h"
-#endif
-#else  // ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 11, 0)
 #if defined(USE_CONTROLLER_REGISTRY)
 #include "esphome/core/controller_registry.h"
-#endif
 #endif
 
 #include "../manager.h"
@@ -30,21 +24,13 @@ static const char *const TAG = "m3_vedirect.select";
 
 #if defined(VEDIRECT_USE_AUTO_CREATE)
 Register *Select::build_entity(Manager *manager, const REG_DEF *reg_def, const char *name) {
-#if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 8, 0) && !defined(VEDIRECT_RUNTIME_ENTITIES_UNSUPPORTED)
+#if !defined(VEDIRECT_RUNTIME_ENTITIES_UNSUPPORTED)
   if (App.get_selects().size() >= ESPHOME_ENTITY_SELECT_COUNT) {
     return Register::drop_platform(manager, Platform::Select);
   }
 #endif
   auto entity = new Select(manager);
   VEDIRECT_REGISTER_ENTITY(manager, entity, reg_def, name, select);
-#if ESPHOME_VERSION_CODE < VERSION_CODE(2025, 11, 0)
-// See https://github.com/esphome/esphome/pull/11772
-#if defined(USE_API)
-  entity->add_on_state_callback([entity](const std::string &state, size_t index) {
-    api::global_api_server->on_select_update(entity, state, index);
-  });
-#endif
-#endif
   return entity;
 }
 #endif  // defined(VEDIRECT_USE_AUTO_CREATE)
@@ -58,16 +44,7 @@ void Select::link_disconnected_() {
 
 void Select::init_reg_def_() {
   if (this->reg_def_->cls == REG_DEF::CLASS::ENUM) {
-#if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 11, 0)
     this->rebuild_options_();
-#else
-    std::vector<ENUM_DEF::LOOKUP_DEF> &lookups = this->reg_def_->enum_def->LOOKUPS;
-    auto &options = this->traits_().options();
-    options.clear();
-    for (auto &lookup_def : lookups) {
-      options.push_back(lookup_def.label);
-    }
-#endif
 #if defined(VEDIRECT_USE_HEXFRAME)
     this->parse_hex_ = parse_hex_enum_;
 #endif
@@ -88,7 +65,6 @@ void Select::parse_string_(const char *string_value) {
   // This code is a bit useless since there's no point in managing Select entities
   // that are not ENUM in VEDirect context...but let's keep it for the sake of
   // completeness.
-#if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 11, 0)
   auto index = this->index_of(string_value);
   if (index.has_value()) {
     if (!this->has_state() || (this->active_index_ != index.value()))
@@ -105,23 +81,10 @@ void Select::parse_string_(const char *string_value) {
   options.push_back(strdup(string_value));
   this->esphome::select::Select::traits.set_options(options);
   this->publish_index_(options.size() - 1);
-#else
-  if (strcmp(this->state.c_str(), string_value)) {
-    auto &options = this->traits_().options();
-    auto value = std::string(string_value);
-    auto it = std::find(options.begin(), options.end(), value);
-    auto index = std::distance(options.begin(), it);
-    if (it == options.end()) {
-      options.push_back(value);
-    }
-    this->publish_index_(index);
-  }
-#endif
 }
 
 #if defined(VEDIRECT_USE_HEXFRAME)
 void Select::control(size_t index) {
-#if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 11, 0)
   // 'index' refers to this entity's own options list, which may lag behind the (shared) ENUM_DEF
   // table: get_lookup() inserts newly seen values in sorted order, shifting the positions after them.
   // Resolve by label so the value written is always the one the user picked.
@@ -130,12 +93,6 @@ void Select::control(size_t index) {
   if (lookup_def) {
     this->control_enum_(lookup_def);
   }
-#else
-  auto &lookups = this->reg_def_->enum_def->LOOKUPS;
-  if (index < lookups.size()) {
-    this->control_enum_(&lookups[index]);
-  }
-#endif
 }
 
 void Select::control(const std::string &value) {
@@ -196,29 +153,15 @@ void Select::parse_text_enum_(Register *hex_register, const char *text_value) {
 void Select::publish_enum_(ENUM_DEF::enum_t enum_value) {
   auto enum_def = this->reg_def_->enum_def;
   auto lookup_result = enum_def->get_lookup(enum_value);
-#if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 11, 0)
   if (this->size() != enum_def->LOOKUPS.size()) {
     // need to rebuild the whole options list since enums might be added in between
     ESP_LOGD(TAG, "'%s': Rebuilding options (prev size %zu, new size %zu)", VEDIRECT_LOG_NAME(this), this->size(),
              enum_def->LOOKUPS.size());
     this->rebuild_options_();
   }
-#else
-  auto &options = this->traits_().options();
-  if (options.size() != enum_def->LOOKUPS.size()) {
-    // need to rebuild the whole options list since enums might be added in between
-    ESP_LOGD(TAG, "'%s': Rebuilding options (prev size %zu, new size %zu)", VEDIRECT_LOG_NAME(this), options.size(),
-             enum_def->LOOKUPS.size());
-    options.clear();
-    for (auto &lookup_def : enum_def->LOOKUPS) {
-      options.push_back(lookup_def.label);
-    }
-  }
-#endif
   this->publish_index_(lookup_result.index);
 }
 
-#if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 11, 0)
 void Select::rebuild_options_() {
   auto &lookups = this->reg_def_->enum_def->LOOKUPS;
   FixedVector<const char *> options;
@@ -234,25 +177,13 @@ void Select::publish_index_(size_t index) {
   // the base implementation updates the state, runs the callbacks and notifies the controllers (api)
   this->publish_state(index);
 }
-#else
-void Select::publish_index_(size_t index) {
-  this->set_has_state(true);
-  this->state = this->traits_().options()[index];
-  ESP_LOGD(TAG, "'%s': Sending state %s (index %zi)", VEDIRECT_LOG_NAME(this), this->state.c_str(), index);
-  this->state_callback_.call(this->traits_().options()[index], index);
-}
-#endif
 
 void Select::publish_unknown_() {
   this->set_has_state(false);
   ESP_LOGD(TAG, "'%s': Sending state 'unknown' (index %zi)", VEDIRECT_LOG_NAME(this), static_cast<size_t>(-1));
-#if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 11, 0)
   this->active_index_ = static_cast<size_t>(-1);
 #if defined(USE_SELECT) && defined(USE_CONTROLLER_REGISTRY)
   ControllerRegistry::notify_select_update(this);
-#endif
-#else
-  this->state = "unknown";
 #endif
 #if ESPHOME_VERSION_CODE < VERSION_CODE(2026, 1, 0)
   // since 2026.1 the state callback only carries the index and listeners would

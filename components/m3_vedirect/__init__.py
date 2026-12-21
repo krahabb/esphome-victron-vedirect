@@ -533,10 +533,8 @@ class VEDirectPlatform:
                 entity = await self.new_base_entity(entity_config)
                 cg.add(getattr(manager, f"set_{entity_key}")(entity))
 
-        if (
-            cv.Version(2025, 8, 0) <= ESPHOME_VERSION
-            and RUNTIME_ENTITIES_SUPPORTED
-            and manager_auto_creates(MANAGERS_CONFIG[config[CONF_VEDIRECT_ID]])
+        if RUNTIME_ENTITIES_SUPPORTED and manager_auto_creates(
+            MANAGERS_CONFIG[config[CONF_VEDIRECT_ID]]
         ):
             # Platforms entities vectors are now statically pre-allocated so we have
             # to tell EspHome core how many entities we want. This is especially needed for dynamically
@@ -620,6 +618,9 @@ CONFIG_SCHEMA = (
     .extend(cv.COMPONENT_SCHEMA)
     .extend(uart.UART_DEVICE_SCHEMA)
     .add_extra(validate_manager)
+    # Older ESPHome releases are no longer supported: the C++ side no longer
+    # carries compatibility code for them.
+    .add_extra(cv.require_esphome_version(2025, 11, 0))
 )
 
 # VE.Direct is fixed at 19200 8N1: catch a mistyped uart bus at validation time
