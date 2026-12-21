@@ -120,7 +120,7 @@ void WritableRegister::request_set_(uint32_t value, std::function<void(const Hex
 }
 #endif
 
-const char *NumericRegister::UNIT_TO_DEVICE_CLASS[REG_DEF::UNIT::UNIT_COUNT] = {
+const char *const NumericRegister::UNIT_TO_DEVICE_CLASS[REG_DEF::UNIT::UNIT_COUNT] = {
     nullptr,  nullptr,   "current", "voltage",  "apparent_power", "power",       nullptr,
     "energy", "battery", nullptr,   "duration", "duration",       "temperature", "temperature",
 };

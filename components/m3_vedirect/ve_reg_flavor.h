@@ -28,15 +28,6 @@ namespace esphome {
 namespace m3_vedirect {
 namespace m3_ve_reg {
 
-#if 0
-// debug/testing preset environment: remove on release
-#define VEDIRECT_FLAVOR_ALL
-//#define VEDIRECT_FLAVOR_MPPT_RS
-//#define VEDIRECT_FLAVOR_INV_PHNX
-//#define VEDIRECT_FLAVOR_BMV
-//#define VEDIRECT_FLAVOR_BMV71
-#endif
-
 #ifdef VEDIRECT_FLAVOR_ALL  // defines all flavors in one shot
 #define VEDIRECT_FLAVOR_MULTI_RS
 #define VEDIRECT_FLAVOR_MPPT_BS
@@ -51,102 +42,102 @@ namespace m3_ve_reg {
 // Conditionals always active for characteristcs that belong to all device flavors
 // or to a majority of different groups (so that they're likely in any device)
 // #define VEDIRECT_FLAVORS_ANY  // This is pretty useless and is just for symmetry with DEF_ANY_Y
-// #define DEF_ANY Y  // this must be fixed at Y in order to always activate features using the special flavor 'ANY'
+// #define DEF_ANY M3VE_Y  // this must be fixed at Y in order to always activate features using the special flavor 'ANY'
 
 #ifdef VEDIRECT_FLAVOR_MULTI_RS  // Multi RS inverter
 #define VEDIRECT_FLAVOR_INV
 #define VEDIRECT_FLAVOR_MPPT_RS
-#define DEF_MULTI_RS Y
+#define DEF_MULTI_RS M3VE_Y
 #else
-#define DEF_MULTI_RS N
+#define DEF_MULTI_RS M3VE_N
 #endif
 
 // Inverter flavors
 #ifdef VEDIRECT_FLAVOR_INV_PHNX  // Phoenix inverters
 #define VEDIRECT_FLAVOR_INV
-#define DEF_INV_PHNX Y
+#define DEF_INV_PHNX M3VE_Y
 #else
-#define DEF_INV_PHNX N
+#define DEF_INV_PHNX M3VE_N
 #endif
 
 // Charger flavors
 #ifdef VEDIRECT_FLAVOR_CHG_PHNX  // Phoenix chargers
 #define VEDIRECT_FLAVOR_CHG
-#define DEF_CHG_PHNX Y
+#define DEF_CHG_PHNX M3VE_Y
 #else
-#define DEF_CHG_PHNX N
+#define DEF_CHG_PHNX M3VE_N
 #endif
 
 // MPPT charger flavors
 #ifdef VEDIRECT_FLAVOR_MPPT_BS  // BlueSolar MPPT
 #define VEDIRECT_FLAVOR_MPPT
-#define DEF_MPPT_BS Y
+#define DEF_MPPT_BS M3VE_Y
 #else
-#define DEF_MPPT_BS N
+#define DEF_MPPT_BS M3VE_N
 #endif
 
 #ifdef VEDIRECT_FLAVOR_MPPT_RS  // MPPT RS
 #define VEDIRECT_FLAVOR_MPPT
-#define DEF_MPPT_RS Y
+#define DEF_MPPT_RS M3VE_Y
 #else
-#define DEF_MPPT_RS N
+#define DEF_MPPT_RS M3VE_N
 #endif
 
 // Battery Monitor flavors
 #ifdef VEDIRECT_FLAVOR_BMV60
 #define VEDIRECT_FLAVOR_BMV
-#define DEF_BMV60 Y
+#define DEF_BMV60 M3VE_Y
 #else
-#define DEF_BMV60 N
+#define DEF_BMV60 M3VE_N
 #endif
 
 #ifdef VEDIRECT_FLAVOR_BMV70
 #define VEDIRECT_FLAVOR_BMV
-#define DEF_BMV70 Y
+#define DEF_BMV70 M3VE_Y
 #else
-#define DEF_BMV70 N
+#define DEF_BMV70 M3VE_N
 #endif
 
 #ifdef VEDIRECT_FLAVOR_BMV71
 #define VEDIRECT_FLAVOR_BMV
-#define DEF_BMV71 Y
+#define DEF_BMV71 M3VE_Y
 #else
-#define DEF_BMV71 N
+#define DEF_BMV71 M3VE_N
 #endif
 
 // define some 'groups' (flavors common to more specific 'flavors' previously defined)
 #ifdef VEDIRECT_FLAVOR_MPPT  // any MPPT charger flavor
 #define VEDIRECT_FLAVOR_CHG
-#define DEF_MPPT Y
+#define DEF_MPPT M3VE_Y
 #else
-#define DEF_MPPT N
+#define DEF_MPPT M3VE_N
 #endif
 
 #ifdef VEDIRECT_FLAVOR_BMV  // any BMV flavor
 #define VEDIRECT_FLAVOR_ANY
-#define DEF_BMV Y
+#define DEF_BMV M3VE_Y
 #else
-#define DEF_BMV N
+#define DEF_BMV M3VE_N
 #endif
 
 #ifdef VEDIRECT_FLAVOR_CHG  // any charger flavor
 #define VEDIRECT_FLAVOR_ANY
-#define DEF_CHG Y
+#define DEF_CHG M3VE_Y
 #else
-#define DEF_CHG N
+#define DEF_CHG M3VE_N
 #endif
 
 #ifdef VEDIRECT_FLAVOR_INV  // any inverter flavor
 #define VEDIRECT_FLAVOR_ANY
-#define DEF_INV Y
+#define DEF_INV M3VE_Y
 #else
-#define DEF_INV N
+#define DEF_INV M3VE_N
 #endif
 
 #ifdef VEDIRECT_FLAVOR_ANY  // any flavor
-#define DEF_ANY Y
+#define DEF_ANY M3VE_Y
 #else
-#define DEF_ANY N
+#define DEF_ANY M3VE_N
 #endif
 
 }  // namespace m3_ve_reg

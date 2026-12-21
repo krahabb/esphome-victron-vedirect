@@ -8,7 +8,7 @@ namespace m3_vedirect {
 static const char TAG[] = "m3_vedirect";
 static const char FMT_JOIN_UNDERSCORE[] = "%s_%s";
 
-const char *FRAME_ERRORS[Manager::Error::_COUNT] = {"None",          "Checksum",       "Coding",          "Overflow",
+const char *const FRAME_ERRORS[Manager::Error::_COUNT] = {"None",          "Checksum",       "Coding",          "Overflow",
 #if defined(VEDIRECT_USE_TEXTFRAME)
                                                     "NAME overflow", "VALUE overflow", "RECORD overflow",
 #endif
@@ -241,7 +241,7 @@ void Manager::init_entity(EntityBase *entity, const REG_DEF *reg_def, const char
 #if defined(VEDIRECT_USE_HEXFRAME)
 void Manager::send_hexframe(const HexFrame &hexframe) {
   this->write_array((const uint8_t *) hexframe.encoded(), hexframe.encoded_size());
-  ESP_LOGD(this->logtag_, "HEX FRAME: sent %s", hexframe.encoded());
+  ESP_LOGV(this->logtag_, "HEX FRAME: sent %s", hexframe.encoded());
 }
 
 void Manager::send_hexframe(const char *rawframe, bool addchecksum) {
@@ -290,7 +290,7 @@ bool Manager::request(HEXFRAME::COMMAND command, register_id_t register_id, cons
     }
     return false;
   }
-  ESP_LOGD(this->logtag_, "HEX FRAME: queuing request (cmd '%01X' - reg '0x%04X')", command, register_id);
+  ESP_LOGV(this->logtag_, "HEX FRAME: queuing request (cmd '%01X' - reg '0x%04X')", command, register_id);
   switch (command) {
     case HEXFRAME::COMMAND::Get:
       this->requests_write_->command_get(register_id);
@@ -421,7 +421,7 @@ void Manager::start_polling_(bool constants) {
   this->polling_constants_ = constants;
   auto polling_size = this->hex_registers_.size();
   if (polling_size) {
-    ESP_LOGD(this->logtag_, "Polling begin (%zu registers)", polling_size);
+    ESP_LOGV(this->logtag_, "Polling begin (%zu registers)", polling_size);
     this->polling_registers_it_ = this->hex_registers_.begin();
     this->skip_polling_constants_();
     if (this->is_polling() && !this->is_request_pending()) {
@@ -458,7 +458,7 @@ void Manager::poll_next_register_() {
     }
     this->skip_polling_constants_();
     if (this->polling_registers_it_.is_end()) {
-      ESP_LOGD(this->logtag_, "Polling end");
+      ESP_LOGV(this->logtag_, "Polling end");
     }
   });
 }
@@ -635,7 +635,7 @@ void Manager::on_frame_text_(TextRecord **text_records, uint8_t text_records_cou
 }
 
 void Manager::on_frame_text_error_(FrameHandler::Error error) {
-  ESP_LOGE(this->logtag_, "TEXT FRAME: %s", FRAME_ERRORS[error]);
+  ESP_LOGW(this->logtag_, "TEXT FRAME: %s", FRAME_ERRORS[error]);
 }
 #endif  // #if defined(VEDIRECT_USE_TEXTFRAME)
 

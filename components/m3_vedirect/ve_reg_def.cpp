@@ -37,7 +37,7 @@ ENUM_DEF::LOOKUP_RESULT ENUM_DEF::get_lookup(enum_t value) {
 }
 
 // ensure these labels match the UNIT_XXXX in EspHome/HA
-const char *REG_DEF::UNITS[UNIT::UNIT_COUNT] = {
+const char *const REG_DEF::UNITS[UNIT::UNIT_COUNT] = {
     nullptr, nullptr, "A", "V", "VA", "W", "Ah", "kWh", "%", "%", "min", "h", "°C", "°C",
 };
 const float REG_DEF::SCALE_TO_SCALE[SCALE::SCALE_COUNT] = {
@@ -54,7 +54,7 @@ const float REG_DEF::SCALE_TO_SCALE[SCALE::SCALE_COUNT] = {
 #define _DEFINE_ENUMS(cls, register_id, label, ...) \
   cls##_DEF VE_REG_##label##_##cls##_DEF = {{cls##_##label(_ENUMS_LOOKUP_ITEM)}};
 #define DEFINE_ENUMS(flavor, cls, register_id, label, ...) \
-  IF(DEF_##flavor)(IF(_DEF_ENUM_##cls)(_DEFINE_ENUMS(cls, register_id, label, ...)))
+  M3VE_IF(DEF_##flavor)(M3VE_IF(_DEF_ENUM_##cls)(_DEFINE_ENUMS(cls, register_id, label, ...)))
 
 REGISTERS_COMMON(DEFINE_ENUMS)
 
@@ -73,7 +73,7 @@ REGISTERS_COMMON(DEFINE_ENUMS)
   {register_id,   #label,         REG_DEF::access,    HEXFRAME::DATA_TYPE_OF<type>(), \
    REG_DEF::unit, REG_DEF::scale, REG_DEF::text_scale},
 #define DEFINE_REG_DEF_STRING(register_id, label, access) {register_id, #label, CLASS::STRING, REG_DEF::access},
-#define DEFINE_REG_DEF(flavor, cls, ...) IF(DEF_##flavor)(DEFINE_REG_DEF_##cls(__VA_ARGS__))
+#define DEFINE_REG_DEF(flavor, cls, ...) M3VE_IF(DEF_##flavor)(DEFINE_REG_DEF_##cls(__VA_ARGS__))
 const REG_DEF REG_DEF::DEFS[REG_DEF::TYPE::TYPE_COUNT] = {REGISTERS_COMMON(DEFINE_REG_DEF)};
 
 const REG_DEF *REG_DEF::find_register_id(register_id_t register_id) {
@@ -83,7 +83,7 @@ const REG_DEF *REG_DEF::find_register_id(register_id_t register_id) {
 }
 
 #define DEFINE_TEXT_DEF_REG(label, register_type) {label, REG_DEF::TYPE::register_type},
-#define DEFINE_TEXT_DEF(flavor, cls, ...) IF(DEF_##flavor)(DEFINE_TEXT_DEF_REG(__VA_ARGS__))
+#define DEFINE_TEXT_DEF(flavor, cls, ...) M3VE_IF(DEF_##flavor)(DEFINE_TEXT_DEF_REG(__VA_ARGS__))
 const TEXT_DEF TEXT_DEF::DEFS[] = {TEXTRECORDS(DEFINE_TEXT_DEF)};
 
 const TEXT_DEF *TEXT_DEF::find_label(const char *label) {
