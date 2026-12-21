@@ -112,3 +112,12 @@ text_sensor:
 > Parser optimization itself is not a big deal and the standard parser should perform well anyway so you shouldnt expect a big change in any performance metric with this or that...  
 > It will nevertheless add a bit of speed (some checks are skipped and some states are discarded..) and slightly reduce code size.  
 > The main benefit, I guess, would be if you plan to use any feature requiring HEX framing: in this scenario, skipping the TEXT frame parsing might help a lot since TEXT frames are always present on the channel and fully parsing them (instead of discarding..) consumes a bit of power. Keep in mind that, once the channel is in 'HEX mode' (i.e. it starts transmitting HEX data), whenever a register content changes, it should be automatically 'HEX transmitted' by the device according to Victron manuals so that the same updated values are present both in HEX and in TEXT frames: parsing both is just duplicate work.
+
+## Entity auto-creation
+
+Building entities at runtime (`auto_create_entities`) needs a factory for every platform, the naming code and, since ESPHome statically sizes its entity arrays, a reserve of entity slots (`vedirect_dynamic_entities_max` per platform). The config generator defines `VEDIRECT_USE_AUTO_CREATE` only when a hub actually auto-creates entities:
+
+- `textframe:` is configured and its `auto_create_entities` is not `false` (it defaults to `true`), or
+- `hexframe:` is configured with `auto_create_entities: true`.
+
+Without it, the factories aren't built in and no slots are reserved, so a node that only uses entities declared in YAML (like the examples above) pays nothing for the feature.

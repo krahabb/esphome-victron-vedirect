@@ -197,6 +197,7 @@ void Manager::init_register(Register *reg, const char *label) {
 }
 #endif  // defined(VEDIRECT_USE_TEXTFRAME)
 
+#if defined(VEDIRECT_USE_AUTO_CREATE)
 /// @brief Initialize an entity with a register definition-based name/id
 /// when dynamically created by the Manager.
 /// @param entity
@@ -235,6 +236,7 @@ void Manager::init_entity(EntityBase *entity, const REG_DEF *reg_def, const char
 #endif
 #endif
 }
+#endif  // defined(VEDIRECT_USE_AUTO_CREATE)
 
 #if defined(VEDIRECT_USE_HEXFRAME)
 void Manager::send_hexframe(const HexFrame &hexframe) {
@@ -512,6 +514,7 @@ _forward_to_register:
     }
     return;
   }
+#if defined(VEDIRECT_USE_AUTO_CREATE)
   if (this->auto_create_hex_entities_) {
     // if we have a predefined register definition use it to build the most appropriate entity
     auto reg_def = REG_DEF::find_register_id(hexframe.register_id());
@@ -522,6 +525,7 @@ _forward_to_register:
     reg = Register::auto_create(this, reg_def);
     reg->parse_hex(&hexframe);
   }
+#endif
 }
 
 void Manager::on_frame_hex_error_(FrameHandler::Error error) {
@@ -571,6 +575,7 @@ void Manager::on_frame_text_(TextRecord **text_records, uint8_t text_records_cou
       continue;
     }
 
+#if defined(VEDIRECT_USE_AUTO_CREATE)
     if (this->auto_create_text_entities_) {
       ESP_LOGD(this->logtag_, "Auto-Creating TEXT register: %s", text_record->name);
       Register *reg;
@@ -598,6 +603,7 @@ void Manager::on_frame_text_(TextRecord **text_records, uint8_t text_records_cou
       this->text_registers_.insert(label, reg);
       reg->parse_text(text_record->value);
     }
+#endif
   }
 }
 

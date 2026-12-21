@@ -28,6 +28,7 @@ const uint8_t Sensor::SCALE_TO_DIGITS[REG_DEF::SCALE::SCALE_COUNT] = {
     2,  // S_0_25,
 };
 
+#if defined(VEDIRECT_USE_AUTO_CREATE)
 Register *Sensor::build_entity(Manager *manager, const REG_DEF *reg_def, const char *name) {
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 8, 0)
   if (App.get_sensors().size() >= ESPHOME_ENTITY_SENSOR_COUNT) {
@@ -44,6 +45,7 @@ Register *Sensor::build_entity(Manager *manager, const REG_DEF *reg_def, const c
 #endif
   return entity;
 }
+#endif  // defined(VEDIRECT_USE_AUTO_CREATE)
 
 void Sensor::link_disconnected_() {
   if (this->has_state()) {
