@@ -2,6 +2,9 @@
 #include "esphome/core/log.h"
 #include "manager.h"
 
+#if defined(VEDIRECT_USE_AUTO_CREATE)
+// Everything down to the matching #endif is only needed to build entities at runtime
+// (auto_create_entities); without it, none of the platforms' factories get linked.
 // Static initialization of the platform build functions table:
 // In case the corresponding platform is not included in the project
 // we'll try falling back to a reasonable substitute which most of the times
@@ -49,8 +52,12 @@
 #define SwitchBuildF BinarySensorBuildF
 #endif
 
+#endif  // defined(VEDIRECT_USE_AUTO_CREATE)
+
 namespace esphome {
 namespace m3_vedirect {
+
+#if defined(VEDIRECT_USE_AUTO_CREATE)
 
 #ifdef VEDIRECT_RUNTIME_ENTITIES_UNSUPPORTED
 // ESPHome >= 2026.12: entities can only come from YAML (code generation). Auto-created
@@ -100,6 +107,7 @@ Register *Register::drop_platform(Manager *manager, Platform platform) {
   }
   return Register::build_entity(nullptr, nullptr, nullptr);
 }
+#endif  // defined(VEDIRECT_USE_AUTO_CREATE)
 
 Register *Register::cascade_dispatcher_(Register *_register) {
   auto dispatcher = new RegisterDispatcher(this);
@@ -121,7 +129,7 @@ void WritableRegister::request_set_(uint32_t value, std::function<void(const Hex
 }
 #endif
 
-const char *NumericRegister::UNIT_TO_DEVICE_CLASS[REG_DEF::UNIT::UNIT_COUNT] = {
+const char *const NumericRegister::UNIT_TO_DEVICE_CLASS[REG_DEF::UNIT::UNIT_COUNT] = {
     nullptr,  nullptr,   "current", "voltage",  "apparent_power", "power",       nullptr,
     "energy", "battery", nullptr,   "duration", "duration",       "temperature", "temperature",
 };

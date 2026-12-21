@@ -8,7 +8,7 @@ namespace m3_vedirect {
 static const char TAG[] = "m3_vedirect";
 static const char FMT_JOIN_UNDERSCORE[] = "%s_%s";
 
-const char *FRAME_ERRORS[Manager::Error::_COUNT] = {"None",          "Checksum",       "Coding",          "Overflow",
+const char *const FRAME_ERRORS[Manager::Error::_COUNT] = {"None",          "Checksum",       "Coding",          "Overflow",
 #if defined(VEDIRECT_USE_TEXTFRAME)
                                                     "NAME overflow", "VALUE overflow", "RECORD overflow",
 #endif
@@ -197,6 +197,7 @@ void Manager::init_register(Register *reg, const char *label) {
 }
 #endif  // defined(VEDIRECT_USE_TEXTFRAME)
 
+#if defined(VEDIRECT_USE_AUTO_CREATE)
 /// @brief Initialize an entity with a register definition-based name/id
 /// when dynamically created by the Manager.
 /// @param entity
@@ -235,16 +236,44 @@ void Manager::init_entity(EntityBase *entity, const REG_DEF *reg_def, const char
 #endif
 #endif
 }
+#endif  // defined(VEDIRECT_USE_AUTO_CREATE)
 
 #if defined(VEDIRECT_USE_HEXFRAME)
 void Manager::send_hexframe(const HexFrame &hexframe) {
   this->write_array((const uint8_t *) hexframe.encoded(), hexframe.encoded_size());
-  ESP_LOGD(this->logtag_, "HEX FRAME: sent %s", hexframe.encoded());
+  ESP_LOGV(this->logtag_, "HEX FRAME: sent %s", hexframe.encoded());
 }
 
 void Manager::send_hexframe(const char *rawframe, bool addchecksum) {
   HexFrameT<VEDIRECT_HEXFRAME_MAX_SIZE> hexframe;
   if (HexFrame::DecodeResult::Valid == hexframe.decode(rawframe, addchecksum)) {
+    // Commands expecting a reply go through the request queue like the entities' own requests:
+    // written straight to the UART they'd interleave with a pending request and back-to-back
+    // frames overrun the device (only the first of a burst would be served).
+    // (With addchecksum == false the caller's checksum byte is still in the payload: sent as is.)
+    switch (addchecksum ? hexframe.command() : (uint8_t) HEXFRAME::COMMAND::Async) {
+      case HEXFRAME::COMMAND::Get:
+        if (hexframe.size() >= 3) {
+          this->request(HEXFRAME::COMMAND::Get, hexframe.register_id());
+          return;
+        }
+        break;
+      case HEXFRAME::COMMAND::Set:
+        if ((hexframe.size() >= 4) && (hexframe.data_size() <= (int) Request::MAX_SET_DATA_SIZE)) {
+          this->request(HEXFRAME::COMMAND::Set, hexframe.register_id(), hexframe.data_begin(),
+                        hexframe.data_size() > 0 ? hexframe.data_size() : 0);
+          return;
+        }
+        break;
+      case HEXFRAME::COMMAND::Ping:
+      case HEXFRAME::COMMAND::AppVersion:
+      case HEXFRAME::COMMAND::ProductId:
+        this->request((HEXFRAME::COMMAND) hexframe.command());
+        return;
+      default:
+        // e.g. Restart (no reply) or commands we don't know: sent as they are
+        break;
+    }
     this->send_hexframe(hexframe);
   } else {
     ESP_LOGE(this->logtag_, "HEX FRAME: wrong encoding on request to send %s", rawframe);
@@ -261,7 +290,7 @@ bool Manager::request(HEXFRAME::COMMAND command, register_id_t register_id, cons
     }
     return false;
   }
-  ESP_LOGD(this->logtag_, "HEX FRAME: queuing request (cmd '%01X' - reg '0x%04X')", command, register_id);
+  ESP_LOGV(this->logtag_, "HEX FRAME: queuing request (cmd '%01X' - reg '0x%04X')", command, register_id);
   switch (command) {
     case HEXFRAME::COMMAND::Get:
       this->requests_write_->command_get(register_id);
@@ -392,7 +421,7 @@ void Manager::start_polling_(bool constants) {
   this->polling_constants_ = constants;
   auto polling_size = this->hex_registers_.size();
   if (polling_size) {
-    ESP_LOGD(this->logtag_, "Polling begin (%zu registers)", polling_size);
+    ESP_LOGV(this->logtag_, "Polling begin (%zu registers)", polling_size);
     this->polling_registers_it_ = this->hex_registers_.begin();
     this->skip_polling_constants_();
     if (this->is_polling() && !this->is_request_pending()) {
@@ -429,7 +458,7 @@ void Manager::poll_next_register_() {
     }
     this->skip_polling_constants_();
     if (this->polling_registers_it_.is_end()) {
-      ESP_LOGD(this->logtag_, "Polling end");
+      ESP_LOGV(this->logtag_, "Polling end");
     }
   });
 }
@@ -512,6 +541,7 @@ _forward_to_register:
     }
     return;
   }
+#if defined(VEDIRECT_USE_AUTO_CREATE)
   if (this->auto_create_hex_entities_) {
     // if we have a predefined register definition use it to build the most appropriate entity
     auto reg_def = REG_DEF::find_register_id(hexframe.register_id());
@@ -522,6 +552,7 @@ _forward_to_register:
     reg = Register::auto_create(this, reg_def);
     reg->parse_hex(&hexframe);
   }
+#endif
 }
 
 void Manager::on_frame_hex_error_(FrameHandler::Error error) {
@@ -571,6 +602,7 @@ void Manager::on_frame_text_(TextRecord **text_records, uint8_t text_records_cou
       continue;
     }
 
+#if defined(VEDIRECT_USE_AUTO_CREATE)
     if (this->auto_create_text_entities_) {
       ESP_LOGD(this->logtag_, "Auto-Creating TEXT register: %s", text_record->name);
       Register *reg;
@@ -598,11 +630,12 @@ void Manager::on_frame_text_(TextRecord **text_records, uint8_t text_records_cou
       this->text_registers_.insert(label, reg);
       reg->parse_text(text_record->value);
     }
+#endif
   }
 }
 
 void Manager::on_frame_text_error_(FrameHandler::Error error) {
-  ESP_LOGE(this->logtag_, "TEXT FRAME: %s", FRAME_ERRORS[error]);
+  ESP_LOGW(this->logtag_, "TEXT FRAME: %s", FRAME_ERRORS[error]);
 }
 #endif  // #if defined(VEDIRECT_USE_TEXTFRAME)
 

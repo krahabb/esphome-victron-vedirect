@@ -151,7 +151,7 @@ class WritableRegister : public Register {
 /// @brief Mixin style specialization for Number and Sensor entities.
 class NumericRegister {
  public:
-  static const char *UNIT_TO_DEVICE_CLASS[REG_DEF::UNIT::UNIT_COUNT];
+  static const char *const UNIT_TO_DEVICE_CLASS[REG_DEF::UNIT::UNIT_COUNT];
 
  protected:
   float hex_scale_{1.};

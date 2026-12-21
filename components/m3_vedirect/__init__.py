@@ -533,7 +533,11 @@ class VEDirectPlatform:
                 entity = await self.new_base_entity(entity_config)
                 cg.add(getattr(manager, f"set_{entity_key}")(entity))
 
-        if cv.Version(2025, 8, 0) <= ESPHOME_VERSION and RUNTIME_ENTITIES_SUPPORTED:
+        if (
+            cv.Version(2025, 8, 0) <= ESPHOME_VERSION
+            and RUNTIME_ENTITIES_SUPPORTED
+            and manager_auto_creates(MANAGERS_CONFIG[config[CONF_VEDIRECT_ID]])
+        ):
             # Platforms entities vectors are now statically pre-allocated so we have
             # to tell EspHome core how many entities we want. This is especially needed for dynamically
             # allocated ones since we don't know the total number at compile time ;)
@@ -548,21 +552,24 @@ class VEDirectPlatform:
 MANAGERS_CONFIG = {}
 
 
+def manager_auto_creates(config: dict) -> bool:
+    """True if this hub builds entities at runtime (auto_create_entities).
+    The defaults mirror the C++ ones: on for TEXT frames, off for HEX frames."""
+    return (
+        CONF_TEXTFRAME in config
+        and config[CONF_TEXTFRAME].get(CONF_AUTO_CREATE_ENTITIES, True)
+    ) or (
+        CONF_HEXFRAME in config
+        and config[CONF_HEXFRAME].get(CONF_AUTO_CREATE_ENTITIES, False)
+    )
+
+
 def validate_manager(config):
     # Caching the manager(s) config since we'll need that to validate
     # platforms configuration. Especially the 'flavor' setting might affect
     # some other validators.
     MANAGERS_CONFIG[config[ec.CONF_ID]] = config
-    if not RUNTIME_ENTITIES_SUPPORTED and (
-        (
-            CONF_TEXTFRAME in config
-            and config[CONF_TEXTFRAME].get(CONF_AUTO_CREATE_ENTITIES, True)
-        )
-        or (
-            CONF_HEXFRAME in config
-            and config[CONF_HEXFRAME].get(CONF_AUTO_CREATE_ENTITIES, False)
-        )
-    ):
+    if not RUNTIME_ENTITIES_SUPPORTED and manager_auto_creates(config):
         _LOGGER.warning(
             "m3_vedirect '%s': ESPHome %s no longer supports creating entities at run time, "
             "so '%s' won't expose any entity. Declare the entities you need in YAML "
@@ -648,6 +655,9 @@ async def to_code(config: dict):
         cg.add(var.set_vedirect_name(config[ec.CONF_NAME]))
     for flavor in deflate_flavors(config[CONF_FLAVOR]):
         cg.add_build_flag(f"-DVEDIRECT_FLAVOR_{flavor}")
+    if manager_auto_creates(config):
+        # builds in the runtime entity factories; without it they're left out entirely
+        define_symbol("VEDIRECT_USE_AUTO_CREATE")
     if CONF_TEXTFRAME in config:
         define_use_textframe()
         config_textframe = config[CONF_TEXTFRAME]
