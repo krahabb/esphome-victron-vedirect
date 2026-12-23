@@ -1,10 +1,5 @@
 #include "text_sensor.h"
 #include "esphome/core/application.h"
-#if ESPHOME_VERSION_CODE < VERSION_CODE(2025, 11, 0)
-#ifdef USE_API
-#include "esphome/components/api/api_server.h"
-#endif
-#endif
 
 #include "../manager.h"
 
@@ -15,20 +10,13 @@ namespace m3_vedirect {
 
 #if defined(VEDIRECT_USE_AUTO_CREATE)
 Register *TextSensor::build_entity(Manager *manager, const REG_DEF *reg_def, const char *name) {
-#if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 8, 0) && !defined(VEDIRECT_RUNTIME_ENTITIES_UNSUPPORTED)
+#if !defined(VEDIRECT_RUNTIME_ENTITIES_UNSUPPORTED)
   if (App.get_text_sensors().size() >= ESPHOME_ENTITY_TEXT_SENSOR_COUNT) {
     return Register::drop_platform(manager, Platform::TextSensor);
   }
 #endif
   auto entity = new TextSensor(manager);
   VEDIRECT_REGISTER_ENTITY(manager, entity, reg_def, name, text_sensor);
-#if ESPHOME_VERSION_CODE < VERSION_CODE(2025, 11, 0)
-// See https://github.com/esphome/esphome/pull/11772
-#if defined(USE_API)
-  entity->add_on_state_callback(
-      [entity](const std::string &state) { api::global_api_server->on_text_sensor_update(entity, state); });
-#endif
-#endif
   return entity;
 }
 #endif  // defined(VEDIRECT_USE_AUTO_CREATE)
